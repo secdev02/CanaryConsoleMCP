@@ -9,9 +9,10 @@ An MCP (Model Context Protocol) server for the [Thinkst Canary Console API](http
 
 ## Prerequisites
 
-- Python 3.8+
-- `pip install mcp requests`
 - A Thinkst Canary Console with the API enabled (see [Enabling the API](#enabling-the-api))
+- One of:
+  - **Docker** (recommended) -- Docker Engine 20.10+ or Docker Desktop
+  - **Python** -- Python 3.8+ with `pip install mcp requests`
 
 ---
 
@@ -65,11 +66,72 @@ See the [Getting Started guide](https://docs.canary.tools/guide/getting-started.
 
 ## Running the Server
 
+### Option 1 -- Docker Compose (recommended)
+
+Create a `.env` file in the project root:
+
 ```bash
+CANARY_DOMAIN=abc123
+CANARY_AUTH_TOKEN=your-auth-token
+```
+
+Then build and start the server:
+
+```bash
+docker compose up --build -d
+```
+
+View logs:
+
+```bash
+docker compose logs -f
+```
+
+Stop the server:
+
+```bash
+docker compose down
+```
+
+> The compose file uses `restart: unless-stopped`, so the server will come back up automatically after a reboot. It will not restart if you stop it manually with `docker compose down`.
+
+### Option 2 -- Docker (standalone)
+
+```bash
+docker build -t canary-mcp .
+
+docker run --rm \
+  -e CANARY_DOMAIN="abc123" \
+  -e CANARY_AUTH_TOKEN="your-auth-token" \
+  canary-mcp
+```
+
+Or pass the `.env` file directly:
+
+```bash
+docker run --rm --env-file .env canary-mcp
+```
+
+### Option 3 -- Python (no Docker)
+
+```bash
+pip install mcp requests
+
+export CANARY_DOMAIN="abc123"
+export CANARY_AUTH_TOKEN="your-auth-token"
+
 python canary_console_mcp.py
 ```
 
-The server communicates over `stdio` in JSON-RPC format and is ready for connections from any MCP client.
+### Security note
+
+Never commit your `.env` file or pass credentials as build arguments -- they would be baked into the image layer history. Always inject secrets at runtime via `--env-file` or `-e`. Add `.env` to your `.gitignore`:
+
+```bash
+echo ".env" >> .gitignore
+```
+
+The server communicates over `stdio` in JSON-RPC format and is ready for connections from any MCP client once running.
 
 ---
 

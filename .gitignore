@@ -149,6 +149,9 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
+!.env.sample
 .envrc
 .venv
 env/
@@ -156,6 +159,34 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Local secrets and key material
+*.local
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+id_rsa
+id_dsa
+secrets/
+
+# Local Docker/runtime state
+docker-compose.override.yml
+docker-compose.local.yml
+docker-data/
+docker_data/
+volumes/
+
+# Generated token/download artifacts
+outputs/
+canarytoken_*.docx
+canarytoken_*.xlsx
+canarytoken_*.pdf
+factory_tokens_*.zip
 
 # Spyder project settings
 .spyderproject

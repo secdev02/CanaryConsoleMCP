@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canary Deploy</title>
+<style>
+  :root {
+    --green:       #21BF87;
+    --green-dark:  #178C60;
+    --green-deeper:#0D5C3E;
+    --green-tint:  #EAF9F3;
+    --green-mid:   #C8EFE1;
+    --red:         #E5503A;
+    --red-tint:    #FEF0ED;
+    --amber:       #F59C1A;
+    --amber-tint:  #FEF6E7;
+    --ink:         #0F2218;
+    --ink-mid:     #1E3A2B;
+    --muted:       #537362;
+    --border:      #D4E8DC;
+    --bg:          #F4FAF7;
+    --white:       #FFFFFF;
+    --radius-sm:   6px;
+    --radius-md:   10px;
+    --radius-lg:   16px;
+    --shadow:      0 2px 12px rgba(15,34,24,0.10);
+    --shadow-lg:   0 8px 32px rgba(15,34,24,0.14);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--green);
+    padding: 0 2rem;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(15,34,24,0.18);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+
+  .logo-bird {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+
+  .logo-text span:first-child {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: rgba(255,255,255,0.75);
+    text-transform: uppercase;
+  }
+
+  .logo-text span:last-child {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--white);
+    letter-spacing: 0.04em;
+  }
+
+  .header-badge {
+    background: rgba(255,255,255,0.18);
+    color: var(--white);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 99px;
+    letter-spacing: 0.05em;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+
+  .status-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.85);
+  }
+
+  .status-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.4);
+    display: inline-block;
+  }
+
+  .status-dot.online::before { background: #AAFCD4; }
+  .status-dot.error::before  { background: #FFAAAA; }
+
+  /* ── Layout ── */
+  main {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .page-sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 2rem;
+  }
+
+  /* ── Mode toggle ── */
+  .mode-toggle {
+    display: inline-flex;
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    margin-bottom: 1.5rem;
+    gap: 2px;
+  }
+
+  .mode-btn {
+    padding: 7px 22px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .mode-btn .icon {
+    width: 16px;
+    height: 16px;
+    opacity: 0.6;
+  }
+
+  .mode-btn.active {
+    background: var(--green);
+    color: var(--white);
+  }
+
+  .mode-btn.active .icon { opacity: 1; filter: brightness(10); }
+
+  .mode-btn:not(.active):hover { background: var(--green-tint); color: var(--green-dark); }
+
+  /* ── Card ── */
+  .card {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--border);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+
+  .card-header {
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #FAFCFB;
+  }
+
+  .card-header .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+  }
+
+  .card-body { padding: 1.25rem 1.4rem; }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.9rem 1rem;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--white);
+    resize: vertical;
+    min-height: 110px;
+    line-height: 1.6;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  textarea::placeholder { color: #9EB8AC; }
+  textarea:focus { border-color: var(--green); }
+
+  /* ── Select ── */
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .field-row.single { grid-template-columns: 1fr; }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 5px;
+  }
+
+  select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--white);
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%23537362'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 30px;
+  }
+
+  select:focus { border-color: var(--green); }
+
+  /* ── Buttons ── */
+  .btn {
+    padding: 10px 22px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    color: var(--white);
+  }
+
+  .btn-primary:hover:not(:disabled) { background: var(--green-dark); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--green-dark);
+    border: 1.5px solid var(--green);
+  }
+
+  .btn-secondary:hover:not(:disabled) { background: var(--green-tint); }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 1.1rem;
+    flex-wrap: wrap;
+  }
+
+  /* ── Spinner ── */
+  .spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  .spinner.green {
+    border-color: rgba(33,191,135,0.25);
+    border-top-color: var(--green);
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Preview ── */
+  .preview-card {
+    background: var(--green-tint);
+    border: 1.5px solid var(--green-mid);
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.25rem;
+    margin-top: 1rem;
+  }
+
+  .preview-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--green-dark);
+    margin-bottom: 8px;
+  }
+
+  .preview-summary {
+    font-size: 14px;
+    color: var(--ink-mid);
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--white);
+    border: 1px solid var(--green-mid);
+    color: var(--green-dark);
+  }
+
+  .tag .tag-key { color: var(--muted); font-weight: 400; }
+
+  /* ── Result ── */
+  .result-card {
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.25rem;
+    margin-top: 1rem;
+  }
+
+  .result-card.success {
+    background: #F0FBF6;
+    border: 1.5px solid #A8E8CC;
+  }
+
+  .result-card.error {
+    background: var(--red-tint);
+    border: 1.5px solid #F4BEB5;
+  }
+
+  .result-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 8px;
+  }
+
+  .result-card.success .result-title { color: var(--green-dark); }
+  .result-card.error .result-title   { color: var(--red); }
+
+  .result-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .result-item {
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    align-items: flex-start;
+  }
+
+  .result-item .rk {
+    color: var(--muted);
+    font-weight: 500;
+    width: 90px;
+    flex-shrink: 0;
+  }
+
+  .result-item .rv {
+    color: var(--ink);
+    word-break: break-all;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 12.5px;
+  }
+
+  .result-item .rv a {
+    color: var(--green-dark);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .result-item .rv a:hover { text-decoration: underline; }
+
+  /* ── Warning ── */
+  .warning-card {
+    background: var(--amber-tint);
+    border: 1px solid #F5D08A;
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #7A5000;
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .warning-card::before {
+    content: "⚠";
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+
+  /* ── Device selector ── */
+  .device-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border);
+    background: var(--white);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color 0.15s;
+    margin-bottom: 4px;
+  }
+
+  .device-pill:hover { border-color: var(--green); background: var(--green-tint); }
+  .device-pill.selected { border-color: var(--green); background: var(--green-tint); }
+
+  .device-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #CCC;
+    flex-shrink: 0;
+  }
+
+  .device-live.online { background: var(--green); }
+
+  .device-name { font-weight: 500; }
+  .device-id   { font-size: 11px; color: var(--muted); font-family: monospace; }
+
+  .devices-list {
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ── Divider ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 1.25rem 0;
+  }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    background: var(--white);
+    margin-top: 3rem;
+  }
+
+  footer a { color: var(--green-dark); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#">
+    <svg class="logo-bird" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="32" height="32" rx="6" fill="rgba(255,255,255,0.15)"/>
+      <path d="M8 22 C8 22 10 14 16 12 C20 10 24 12 24 12 L22 16 C22 16 19 14 16 15 C13 16 12 20 12 22 Z" fill="white"/>
+      <path d="M22 10 C22 10 24 8 26 9 L24 12 Z" fill="#E5503A"/>
+      <circle cx="23" cy="10" r="1.5" fill="white"/>
+    </svg>
+    <div class="logo-text">
+      <span>Thinkst</span>
+      <span>CANARY</span>
+    </div>
+  </a>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <span id="statusDot" class="status-dot">Checking...</span>
+    <span class="header-badge">Deploy</span>
+  </div>
+</header>
+
+<main>
+  <h1 class="page-title">Deploy a Bird or Token</h1>
+  <p class="page-sub">Describe what you want to deploy in plain English. The AI will interpret your intent and configure it for you.</p>
+
+  <!-- Mode toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="modeToken" onclick="setMode('token')">
+      <svg class="icon" viewBox="0 0 16 16" fill="currentColor"><path d="M2 4a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V4zm2 0v8h8V4H4zm2 2h4v1H6V6zm0 2h4v1H6V8zm0 2h2v1H6v-1z"/></svg>
+      Canarytoken
+    </button>
+    <button class="mode-btn" id="modeBird" onclick="setMode('bird')">
+      <svg class="icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1C4.686 1 2 3.686 2 7c0 2.21.895 4.21 2.344 5.656L8 16l3.656-3.344A7.965 7.965 0 0014 7c0-3.314-2.686-6-6-6zm0 2a4 4 0 110 8A4 4 0 018 3zm0 1.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>
+      Bird (Device)
+    </button>
+  </div>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot"></div>
+      <span id="cardTitle">Describe the token you want to deploy</span>
+    </div>
+    <div class="card-body">
+      <textarea
+        id="description"
+        placeholder="e.g. Create a Word document token called 'Finance Q4 Budget' and put it in the default flock"
+        rows="4"
+      ></textarea>
+
+      <!-- Token options -->
+      <div id="tokenOptions" class="field-row">
+        <div class="field">
+          <label>Flock</label>
+          <select id="flockSelect">
+            <option value="">Loading flocks...</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Custom domain (optional)</label>
+          <select id="domainSelect">
+            <option value="">Use default domain</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Bird options -->
+      <div id="birdOptions" class="hidden">
+        <div style="margin-top:1rem;">
+          <div class="card-header" style="border-radius:var(--radius-sm) var(--radius-sm) 0 0; border:1.5px solid var(--border); border-bottom:none; margin-bottom:0;">
+            <div class="dot"></div>
+            <span>Select a Bird to configure</span>
+          </div>
+          <div class="devices-list" id="devicesList" style="border:1.5px solid var(--border);border-top:none;border-radius: 0 0 var(--radius-sm) var(--radius-sm);padding:8px;">
+            <div style="font-size:13px;color:var(--muted);padding:8px;">Loading birds...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="interpretBtn" onclick="interpret()">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7.5 1L9.18 5.82L14 7.5L9.18 9.18L7.5 14L5.82 9.18L1 7.5L5.82 5.82L7.5 1Z" fill="white"/>
+          </svg>
+          Interpret
+        </button>
+        <span id="interpretStatus" style="font-size:13px;color:var(--muted);display:none;">
+          <span class="spinner green"></span>
+        </span>
+      </div>
+
+      <!-- Preview -->
+      <div id="preview" class="hidden">
+        <div class="preview-card">
+          <div class="preview-label">Interpreted as</div>
+          <p class="preview-summary" id="previewSummary"></p>
+          <div class="tag-row" id="previewTags"></div>
+        </div>
+        <div id="warnings"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="deployBtn" onclick="deploy()">
+            Deploy
+          </button>
+          <button class="btn btn-secondary" onclick="clearPreview()">Start over</button>
+          <span id="deployStatus" style="font-size:13px;color:var(--muted);display:none;">
+            <span class="spinner green"></span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="result" class="hidden"></div>
+    </div>
+  </div>
+
+  <div style="font-size:12px;color:var(--muted);margin-top:0.5rem;">
+    Need help with token types? See the <a href="https://docs.canary.tools/canarytokens/actions" target="_blank" style="color:var(--green-dark);">Canarytoken API docs</a>.
+  </div>
+</main>
+
+<footer>
+  <a href="https://canary.tools" target="_blank">Thinkst Canary</a> &nbsp;|&nbsp;
+  <a href="https://docs.canary.tools" target="_blank">API Docs</a> &nbsp;|&nbsp;
+  <a href="https://help.canary.tools" target="_blank">Help</a>
+</footer>
+
+<script>
+  let currentMode = "token";
+  let interpreted = null;
+  let selectedDeviceId = null;
+  let flocks = [];
+
+  // ── On load ──
+  window.addEventListener("DOMContentLoaded", () => {
+    checkStatus();
+    loadFlocks();
+    loadDevices();
+  });
+
+  function checkStatus() {
+    fetch("/api/status")
+      .then(r => r.json())
+      .then(d => {
+        const dot = document.getElementById("statusDot");
+        if (d.ok) {
+          dot.textContent = d.domain + ".canary.tools";
+          dot.className = "status-dot online";
+        } else {
+          dot.textContent = "Not connected";
+          dot.className = "status-dot error";
+        }
+      })
+      .catch(() => {
+        document.getElementById("statusDot").textContent = "Offline";
+        document.getElementById("statusDot").className = "status-dot error";
+      });
+  }
+
+  function loadFlocks() {
+    fetch("/api/flocks")
+      .then(r => r.json())
+      .then(d => {
+        const sel = document.getElementById("flockSelect");
+        if (d.ok && d.flocks.length) {
+          flocks = d.flocks;
+          sel.innerHTML = d.flocks.map(f =>
+            "<option value='" + f.id + "'>" + f.name + "</option>"
+          ).join("");
+        } else {
+          sel.innerHTML = "<option value=''>Default flock</option>";
+        }
+      });
+  }
+
+  function loadDevices() {
+    fetch("/api/devices")
+      .then(r => r.json())
+      .then(d => {
+        const list = document.getElementById("devicesList");
+        if (d.ok && d.devices.length) {
+          list.innerHTML = d.devices.map(dev => {
+            const live = dev.live ? "online" : "";
+            return "<div class='device-pill' id='dev-" + dev.id + "' onclick='selectDevice(\"" + dev.id + "\")'>" +
+              "<div class='device-live " + live + "'></div>" +
+              "<div><div class='device-name'>" + (dev.name || "Unnamed Bird") + "</div>" +
+              "<div class='device-id'>" + dev.id + "</div></div>" +
+              "</div>";
+          }).join("");
+        } else {
+          list.innerHTML = "<div style='font-size:13px;color:var(--muted);padding:8px;'>No birds found.</div>";
+        }
+      });
+  }
+
+  function selectDevice(id) {
+    selectedDeviceId = id;
+    document.querySelectorAll(".device-pill").forEach(p => p.classList.remove("selected"));
+    const el = document.getElementById("dev-" + id);
+    if (el) el.classList.add("selected");
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    interpreted = null;
+    hide("preview");
+    hide("result");
+
+    document.getElementById("modeToken").classList.toggle("active", mode === "token");
+    document.getElementById("modeBird").classList.toggle("active", mode === "bird");
+    document.getElementById("tokenOptions").classList.toggle("hidden", mode === "bird");
+    document.getElementById("birdOptions").classList.toggle("hidden", mode === "token");
+
+    const titles = {
+      token: "Describe the token you want to deploy",
+      bird:  "Describe how you want to configure the bird"
+    };
+    const placeholders = {
+      token: "e.g. Create a Word document token called 'Finance Q4 Budget'",
+      bird:  "e.g. Set up this bird as a Windows file server on the finance network"
+    };
+    document.getElementById("cardTitle").textContent = titles[mode];
+    document.getElementById("description").placeholder = placeholders[mode];
+  }
+
+  async function interpret() {
+    const desc = document.getElementById("description").value.trim();
+    if (!desc) return;
+
+    if (currentMode === "bird" && !selectedDeviceId) {
+      showError("Select a Bird to configure first.");
+      return;
+    }
+
+    setLoading("interpretBtn", "interpretStatus", true);
+    hide("preview");
+    hide("result");
+
+    try {
+      const r = await fetch("/api/interpret", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: desc, mode: currentMode })
+      });
+      const d = await r.json();
+
+      if (!d.ok) { showError(d.error); return; }
+
+      interpreted = d.result;
+      renderPreview(interpreted, currentMode);
+      show("preview");
+    } catch (e) {
+      showError("Request failed: " + e.message);
+    } finally {
+      setLoading("interpretBtn", "interpretStatus", false);
+    }
+  }
+
+  function renderPreview(data, mode) {
+    document.getElementById("previewSummary").textContent = data.summary || "";
+
+    const tags = document.getElementById("previewTags");
+    tags.innerHTML = "";
+
+    if (mode === "token") {
+      addTag(tags, "Type", data.kind);
+      addTag(tags, "Memo", data.memo);
+    } else {
+      addTag(tags, "Personality", data.personality);
+      addTag(tags, "Description", data.description);
+    }
+
+    const warn = document.getElementById("warnings");
+    warn.innerHTML = "";
+    if (data.warnings && data.warnings.length) {
+      data.warnings.forEach(w => {
+        const div = document.createElement("div");
+        div.className = "warning-card";
+        div.textContent = w;
+        warn.appendChild(div);
+      });
+    }
+  }
+
+  function addTag(container, key, value) {
+    if (!value) return;
+    const tag = document.createElement("div");
+    tag.className = "tag";
+    tag.innerHTML = "<span class='tag-key'>" + key + ":</span> " + escHtml(value);
+    container.appendChild(tag);
+  }
+
+  async function deploy() {
+    if (!interpreted) return;
+
+    setLoading("deployBtn", "deployStatus", true);
+    hide("result");
+
+    try {
+      let r, d;
+
+      if (currentMode === "token") {
+        const flock = document.getElementById("flockSelect").value;
+        r = await fetch("/api/deploy/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: interpreted.kind,
+            memo: interpreted.memo,
+            flock_id: flock || null
+          })
+        });
+        d = await r.json();
+
+        if (d.ok) {
+          showSuccess([
+            ["Token ID",  d.token_id],
+            ["Kind",      d.kind],
+            ["Memo",      d.memo],
+            ["URL",       d.url, true],
+            ["Hostname",  d.hostname]
+          ]);
+        } else {
+          showError(d.error);
+        }
+
+      } else {
+        r = await fetch("/api/deploy/bird", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            device_id:   selectedDeviceId,
+            personality: interpreted.personality,
+            description: interpreted.description
+          })
+        });
+        d = await r.json();
+
+        if (d.ok) {
+          showSuccess([
+            ["Device ID",    d.device_id],
+            ["Personality",  d.personality]
+          ]);
+        } else {
+          showError(d.error);
+        }
+      }
+    } catch (e) {
+      showError("Deploy failed: " + e.message);
+    } finally {
+      setLoading("deployBtn", "deployStatus", false);
+    }
+  }
+
+  function showSuccess(rows) {
+    const el = document.getElementById("result");
+    let html = "<div class='result-card success'><div class='result-title'>Deployed successfully</div><div class='result-row'>";
+    rows.forEach(([k, v, isLink]) => {
+      if (!v) return;
+      const val = isLink
+        ? "<a href='" + escHtml(v) + "' target='_blank'>" + escHtml(v) + "</a>"
+        : escHtml(v);
+      html += "<div class='result-item'><span class='rk'>" + k + "</span><span class='rv'>" + val + "</span></div>";
+    });
+    html += "</div></div>";
+    el.innerHTML = html;
+    show("result");
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("result");
+    el.innerHTML = "<div class='result-card error'><div class='result-title'>Error</div><p style='font-size:13px;color:#7A2A1F;'>" + escHtml(msg) + "</p></div>";
+    show("result");
+  }
+
+  function clearPreview() {
+    interpreted = null;
+    hide("preview");
+    hide("result");
+    document.getElementById("description").value = "";
+    document.getElementById("description").focus();
+  }
+
+  // ── Utilities ──
+  function setLoading(btnId, statusId, loading) {
+    const btn = document.getElementById(btnId);
+    const st  = document.getElementById(statusId);
+    btn.disabled = loading;
+    loading ? show(statusId) : hide(statusId);
+    if (loading) {
+      btn.dataset.origText = btn.innerHTML;
+      btn.innerHTML = "<span class='spinner'></span> " + (btnId === "interpretBtn" ? "Interpreting..." : "Deploying...");
+    } else if (btn.dataset.origText) {
+      btn.innerHTML = btn.dataset.origText;
+    }
+  }
+
+  function show(id) { document.getElementById(id).classList.remove("hidden"); }
+  function hide(id) { document.getElementById(id).classList.add("hidden"); }
+
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

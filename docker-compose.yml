@@ -1,0 +1,11 @@
+services:
+  canary-mcp:
+    build: .
+    image: canary-mcp
+    container_name: canary-mcp
+    restart: unless-stopped
+    environment:
+      CANARY_DOMAIN: ${CANARY_DOMAIN}
+      CANARY_AUTH_TOKEN: ${CANARY_AUTH_TOKEN}
+    stdin_open: true
+    tty: true
