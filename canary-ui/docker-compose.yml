@@ -1,0 +1,13 @@
+services:
+  canary-ui:
+    build: .
+    image: canary-ui
+    container_name: canary-ui
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      CANARY_DOMAIN: ${CANARY_DOMAIN}
+      CANARY_AUTH_TOKEN: ${CANARY_AUTH_TOKEN}
+      CANARY_FLOCK_TOKEN: ${CANARY_FLOCK_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}

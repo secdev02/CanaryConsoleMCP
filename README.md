@@ -47,11 +47,15 @@ For most operations in this MCP server you will need an **Admin** key. A **Read-
 Set the following environment variables before starting the server:
 
 ```bash
-export CANARY_DOMAIN="your-domain-hash"         # the hash before .canary.tools
+export CANARY_DOMAIN="abc123.canary.tools"   # full domain including .canary.tools
 export CANARY_AUTH_TOKEN="your-auth-token"
+export CANARY_FLOCK_TOKEN=""                 # optional, see below
+export ANTHROPIC_API_KEY="sk-ant-..."        # required for the web UI only
 ```
 
-Your domain hash is the part of your Console URL before `.canary.tools`. For example, if your Console is at `https://abc123.canary.tools`, the domain hash is `abc123`.
+`CANARY_DOMAIN` is the full domain of your Console -- include `.canary.tools`. For example, if your Console is at `https://abc123.canary.tools`, set `CANARY_DOMAIN=abc123.canary.tools`.
+
+**Flock tokens:** If `CANARY_FLOCK_TOKEN` is set it takes priority over `CANARY_AUTH_TOKEN` for all API calls. Flock tokens require a `flock_id` on every write operation (token creation, device config). The web UI resolves this automatically -- it fetches the flock list and injects the correct ID. For the MCP server, pass `flock_id` explicitly to any tool that accepts it.
 
 You can verify your credentials with a quick ping before launching the server:
 
@@ -71,8 +75,19 @@ See the [Getting Started guide](https://docs.canary.tools/guide/getting-started.
 Create a `.env` file in the project root:
 
 ```bash
-CANARY_DOMAIN=abc123
+# Required: the hash before .canary.tools in your Console URL
+# e.g. https://abc123.canary.tools -> CANARY_DOMAIN=abc123.canary.tools
+CANARY_DOMAIN=abc123.canary.tools
+
+# Required: Global Admin API key from Console > Global Settings > API
 CANARY_AUTH_TOKEN=your-auth-token
+
+# Optional: flock-scoped API key. If set, takes priority over CANARY_AUTH_TOKEN.
+# Flock tokens require a flock_id on every API call -- the web UI handles this automatically.
+CANARY_FLOCK_TOKEN=
+
+# Required only for the web UI (canary-ui/server.py)
+ANTHROPIC_API_KEY=your-anthropic-api-key
 ```
 
 Then build and start the server:
@@ -132,6 +147,134 @@ echo ".env" >> .gitignore
 ```
 
 The server communicates over `stdio` in JSON-RPC format and is ready for connections from any MCP client once running.
+
+---
+
+## Web UI (canary-ui)
+
+A browser-based interface for deploying Birds and Canarytokens using plain English descriptions. Powered by the Anthropic API -- describe what you want and it interprets your intent, previews the deployment, then executes it.
+
+### Setup
+
+```
+canary-ui/
+├── Dockerfile
+├── docker-compose.yml
+├── index.html
+├── requirements.txt
+└── server.py
+```
+
+Create a `.env` inside `canary-ui/`:
+
+```bash
+CANARY_DOMAIN=abc123.canary.tools
+CANARY_AUTH_TOKEN=your-global-admin-token
+CANARY_FLOCK_TOKEN=                         # optional
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Build and run:
+
+```bash
+cd canary-ui
+docker compose up --build -d
+```
+
+Open `http://localhost:5000`.
+
+### Flock token behaviour
+
+When `CANARY_FLOCK_TOKEN` is set the web UI uses it for all Canary API calls. Flock tokens require a `flock_id` on every token creation request. The UI handles this in two ways:
+
+1. **Flock dropdown** -- flocks load when you click the dropdown (lazy load). Select the correct flock before deploying.
+2. **Auto-inject** -- if no flock is selected, `server.py` calls `/api/v1/flocks/list` and injects the first flock the token can manage automatically.
+
+### Supported token kinds
+
+The AI maps natural language to the correct API kind. Common mappings:
+
+| Description | Kind used |
+|-------------|-----------|
+| Word / .docx document | `doc-msword` |
+| Excel / .xlsx / .xlsm / financial model | `msexcel-macro` |
+| PDF document | `pdf-acrobat-reader` |
+| AWS credentials / data room access | `aws-id` |
+| DNS / network monitoring | `dns` |
+| Windows folder / SMB share / workstation tripwire | `windows-dir` |
+| QR code / badge access | `qr-code` |
+| Slack API key | `slack-api` |
+| WireGuard VPN | `wireguard` |
+
+If the AI returns an unrecognised kind string, `server.py` resolves it via a 40-entry alias map before sending to the API.
+
+### Batch deployment
+
+Describe multiple tokens in one prompt and the UI deploys them all in one click:
+
+> "Create several tokens for a law firm working on a merger"
+
+The AI generates a realistic set of tokens (Word docs, PDFs, AWS credentials, DNS, Windows folder) and the Deploy button shows the count. Results display per-token with the token ID and any errors inline.
+
+---
+
+## Troubleshooting
+
+### 404 on `/api/v1/canarytoken/create`
+
+The auth token in your `.env` is wrong or not being picked up. Verify with curl:
+
+```bash
+curl "https://YOUR_DOMAIN/api/v1/ping?auth_token=YOUR_TOKEN"
+# Expected: {"result":"success"}
+```
+
+Then check the container has the right value:
+
+```bash
+docker compose exec canary-ui env | grep CANARY
+```
+
+If the token is correct but 404 persists, check `CANARY_DOMAIN` includes `.canary.tools` -- e.g. `abc123.canary.tools`, not just `abc123`.
+
+### "Please specify a flock_id that you can manage"
+
+You are using a flock-scoped `CANARY_FLOCK_TOKEN`. Flock tokens require a `flock_id` on every write. Solutions:
+
+1. Select a flock from the dropdown in the web UI before deploying.
+2. Let the web UI auto-inject -- it calls `/api/v1/flocks/list` and uses the first result.
+3. Switch to your global `CANARY_AUTH_TOKEN` and leave `CANARY_FLOCK_TOKEN` blank.
+
+Get your flock IDs:
+
+```bash
+curl "https://YOUR_DOMAIN/api/v1/flocks/list?auth_token=YOUR_TOKEN"
+```
+
+### Container starts but port is not reachable
+
+Flask must bind to `0.0.0.0`, not `127.0.0.1`. Check the last line of `server.py`:
+
+```python
+app.run(host="0.0.0.0", port=5000, debug=False)
+```
+
+And confirm `docker-compose.yml` maps the port:
+
+```yaml
+ports:
+  - "5000:5000"
+```
+
+### Environment variables not picked up after editing `.env`
+
+Docker Compose does not hot-reload environment variables. After any `.env` change:
+
+```bash
+docker compose down && docker compose up -d
+```
+
+A rebuild (`--build`) is only needed if you change `server.py`, `index.html`, or `requirements.txt`.
 
 ---
 
