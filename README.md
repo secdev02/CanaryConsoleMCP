@@ -524,3 +524,11 @@ Full terminology reference: [docs.canary.tools/guide/terminology](https://docs.c
 - [Flock Settings](https://docs.canary.tools/flocks-settings/overview)
 - [Python API Wrapper (canarytools)](https://canarytools.readthedocs.io/)
 - [Thinkst Canary Utils (community scripts)](https://github.com/thinkst/canary-utils)
+
+### Example Usage 
+
+
+<img width="870" height="843" alt="Screenshot 2026-07-08 at 6 35 03 PM" src="https://github.com/user-attachments/assets/9e7f5be3-ab63-4872-9083-74035860229f" />
+
+<img width="816" height="655" alt="Screenshot 2026-07-08 at 6 35 48 PM" src="https://github.com/user-attachments/assets/b0f54f13-77a2-488d-8679-1e88be3f9157" />
+
